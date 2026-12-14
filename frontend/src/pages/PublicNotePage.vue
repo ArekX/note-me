@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { getCurrentMonthWallpaper } from "@/lib/wallpaper";
 import { computed, onMounted, ref } from "vue";
 import NoItemMessage from "@/components/NoItemMessage.vue";
 import Skeleton from "@/components/Skeleton.vue";
@@ -32,17 +31,12 @@ onMounted(
         }
     }),
 );
-
-const wallpaper = `url(${getCurrentMonthWallpaper()})`;
 </script>
 
 <template>
-    <div
-        class="app-backdrop min-h-screen px-5 py-8 max-md:px-0 max-md:py-0"
-        :style="{ '--wallpaper': wallpaper }"
-    >
+    <div class="min-h-screen px-5 py-8 max-md:px-0 max-md:py-0">
         <div
-            class="text-fg lg:max-xl:w-3/4 xl:w-1/2 mx-auto px-8 py-8 max-md:px-4 rounded-xl max-md:rounded-none border border-line bg-surface glass"
+            class="text-fg lg:max-xl:w-3/4 xl:w-1/2 mx-auto px-8 py-8 max-md:px-4 rounded-xl max-md:rounded-none border border-line bg-surface"
         >
             <Skeleton v-if="loader.running.value" variant="note" />
             <NoItemMessage v-else-if="error" icon="error">{{

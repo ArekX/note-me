@@ -62,9 +62,9 @@
         "Apple Color Emoji", "Segoe UI Emoji";
     --color-night: oklch(0.13 0.03 272);
     --color-overlay: oklch(0.13 0.03 272 / 0.85);
-    --color-rail: oklch(0.11 0.03 272 / 0.55);
-    --color-bar: oklch(0.11 0.03 272 / 0.35);
-    --color-surface: oklch(0.11 0.03 272 / 0.35);
+    --color-rail: oklch(0.11 0.03 272 / 0.65);
+    --color-bar: oklch(0.11 0.03 272 / 0.5);
+    --color-surface: oklch(0.11 0.03 272 / 0.5);
     --color-surface-2: oklch(1 0 0 / 0.09);
     --color-menu: oklch(0.2 0.03 270);
     --color-menu-glass: oklch(0.2 0.03 270 / 0.78);
@@ -130,9 +130,10 @@ body {
         var(--wallpaper) center / cover;
 }
 
+/* Lightning CSS adds the -webkit- prefix itself; writing both drops the
+   unprefixed one from the build, which leaves Chromium and Firefox unblurred. */
 .glass {
     backdrop-filter: blur(24px) saturate(160%);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
 }
 
 .glass-card {
@@ -141,7 +142,6 @@ body {
     background: var(--color-surface);
     box-shadow: var(--shadow-card);
     backdrop-filter: blur(24px) saturate(170%);
-    -webkit-backdrop-filter: blur(24px) saturate(170%);
 }
 
 .popup-menu {
@@ -155,7 +155,6 @@ body {
     background: var(--color-menu-glass);
     box-shadow: var(--shadow-float);
     backdrop-filter: blur(24px) saturate(170%);
-    -webkit-backdrop-filter: blur(24px) saturate(170%);
 }
 
 /* Chromium and Safari use the ::-webkit-scrollbar rules only when

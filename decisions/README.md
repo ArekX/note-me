@@ -104,3 +104,4 @@ so in both files; old files are not deleted.
 | 0.91 | [Higher markdown extension limits](0.91-higher-extension-limits.md) |
 | 0.92 | [Docker image name and the v1 upgrade guide](0.92-docker-image-and-upgrade-guide.md) |
 | 0.93 | [Local deployment folder](0.93-local-deployment-folder.md) |
+| 0.94 | [Working glass blur and a plain public note page](0.94-working-blur-and-plain-public-page.md) |
