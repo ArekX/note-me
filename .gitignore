@@ -33,3 +33,6 @@ app.log
 *.out
 coverage.*
 /files
+
+# Local deployment setup (deployman project, upload link)
+/deployment/

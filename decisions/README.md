@@ -103,3 +103,4 @@ so in both files; old files are not deleted.
 | 0.90 | [Assistant data export and running a periodic task now](0.90-ai-export-and-run-task-now.md) |
 | 0.91 | [Higher markdown extension limits](0.91-higher-extension-limits.md) |
 | 0.92 | [Docker image name and the v1 upgrade guide](0.92-docker-image-and-upgrade-guide.md) |
+| 0.93 | [Local deployment folder](0.93-local-deployment-folder.md) |

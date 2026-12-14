@@ -21,3 +21,4 @@ docker-compose*.yml
 frontend/node_modules
 frontend/dist
 frontend/coverage
+deployment
