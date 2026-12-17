@@ -104,16 +104,19 @@ onMounted(load);
                 <ShareToUsers
                     v-if="tab === 'toUsers'"
                     :key="`users-${revision}`"
-                    :note-id="noteId"
+                    :target="{ kind: 'note', id: noteId }"
                     :initial-users="users"
                     @users-changed="(newUsers) => (users = newUsers)"
                 />
                 <ShareLinks
                     v-else
                     :key="`links-${revision}`"
-                    :note-id="noteId"
+                    :target="{ kind: 'note', id: noteId }"
                     :initial-links="links"
-                    @links-changed="(newLinks) => (links = newLinks)"
+                    @links-changed="
+                        (newLinks) =>
+                            (links = newLinks as PublicNoteShareRecord[])
+                    "
                 />
             </div>
         </div>

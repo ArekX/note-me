@@ -5,6 +5,7 @@ export type DataEntity =
     | "group"
     | "reminder"
     | "share"
+    | "groupShare"
     | "tag"
     | "file"
     | "notification"

@@ -1,4 +1,6 @@
 import { computed, ref } from "vue";
+import { useSharedGroup } from "@/composables/useSharedGroup";
+import { useSidebar } from "@/composables/useSidebar";
 import { defineStore } from "pinia";
 import type {
     DeleteAllMessage,
@@ -64,6 +66,15 @@ export const useNotificationsStore = defineStore("notifications", () => {
             globalThis.focus();
             notification.close();
             const { data } = record;
+            if (data.type === "group-shared") {
+                useSharedGroup().enter({
+                    id: data.payload.group_id,
+                    name: data.payload.name,
+                    user_name: data.payload.user_name,
+                });
+                useSidebar().show("shared");
+                return;
+            }
             const isOwn =
                 data.type === "reminder-received" &&
                 data.payload.type === "own";

@@ -16,12 +16,16 @@ import type {
     NotificationRecord,
     PeriodicTaskRecord,
     PeriodicTaskRunRecord,
+    PublicGroupShareRecord,
     PublicNoteShareRecord,
+    SharedGroupRecord,
+    TreeRecord,
     TagRecord,
     UserLoginRecord,
     UserPasskeyRecord,
     UserRecord,
 } from "@/types/records";
+import { mockAuditLog } from "./audit-log-fixture";
 import { mockMcpClients } from "./mcp-fixture";
 import { mockNotes } from "./notes-fixture";
 
@@ -59,6 +63,13 @@ export interface MockUserShare {
     created_at: number;
 }
 
+export interface MockGroupUserShare {
+    id: number;
+    group_id: number;
+    user_id: number;
+    created_at: number;
+}
+
 export interface MockAiState {
     access: { enabled: boolean };
     providers: AiProviderRecord[];
@@ -88,6 +99,11 @@ export interface MockState {
     reminders: MockReminder[];
     userShares: MockUserShare[];
     linkShares: PublicNoteShareRecord[];
+    groupUserShares: MockGroupUserShare[];
+    groupLinkShares: PublicGroupShareRecord[];
+    // Groups of other users shared with the current one, by group id.
+    sharedGroups: SharedGroupRecord[];
+    sharedGroupTrees: Record<number, TreeRecord[]>;
     passkeys: UserPasskeyRecord[];
     // Milliseconds; the server keeps this per session.
     passkeyPasswordConfirmedUntil: number;
@@ -117,45 +133,6 @@ const backup = (kind: string, at: number, size: number): BackupItem => ({
 });
 
 // 23 entries, newest first, so the list pages twice.
-const auditLog = (t: number): AuditLogRecord[] => [
-    {
-        id: 1023,
-        created_at: t - 60,
-        event: "login_failed",
-        user_id: null,
-        username: "mallory",
-        address: "203.0.113.7",
-        details: { reason: "unknown user" },
-    },
-    {
-        id: 1022,
-        created_at: t - 3600,
-        event: "login_locked",
-        user_id: 2,
-        username: "jane",
-        address: "198.51.100.4",
-        details: { attempts: 5, until: t - 3000 },
-    },
-    {
-        id: 1021,
-        created_at: t - 2 * 3600,
-        event: "password_changed",
-        user_id: 1,
-        username: "admin",
-        address: "127.0.0.1",
-        details: {},
-    },
-    ...Array.from({ length: 20 }, (_, i) => ({
-        id: 1020 - i,
-        created_at: t - (i + 1) * day,
-        event: "login",
-        user_id: 1,
-        username: "admin",
-        address: "127.0.0.1",
-        details: { method: i % 2 === 0 ? "password" : "passkey" },
-    })),
-];
-
 const task = (
     identifier: string,
     nextRunAt: number,
@@ -406,6 +383,10 @@ export const createMockState = (): MockState => {
                 expires_at: t + 25 * day,
             },
         ],
+        groupUserShares: [],
+        groupLinkShares: [],
+        sharedGroups: [],
+        sharedGroupTrees: {},
         passkeys: [
             {
                 id: 1,
@@ -488,7 +469,7 @@ export const createMockState = (): MockState => {
             is_successful: index !== 1,
             fail_reason: index === 1 ? "S3 offsite: AccessDenied" : null,
         })),
-        auditLog: auditLog(t),
+        auditLog: mockAuditLog(t),
         serverLog: [
             "\x1b[32m 2026-10-21 08:00:00 INFO  server started\x1b[0m addr=:8000",
             "\x1b[32m 2026-10-21 08:00:01 INFO  migrations up to date\x1b[0m",

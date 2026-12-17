@@ -6,21 +6,36 @@ import Skeleton from "@/components/Skeleton.vue";
 import SwitcherContainer from "./SwitcherContainer.vue";
 import type { LoadMoreList } from "@/composables/useLoadMore";
 
-const props = defineProps<{
-    list: LoadMoreList<T>;
-    emptyIcon: string;
-    recordKey: (record: T) => string | number;
-}>();
+const props = withDefaults(
+    defineProps<{
+        list: LoadMoreList<T>;
+        emptyIcon: string;
+        recordKey: (record: T) => string | number;
+        // false when the before slot already shows something.
+        showEmpty?: boolean;
+    }>(),
+    { showEmpty: true },
+);
 
 defineSlots<{
     switcher(): unknown;
     search(): unknown;
     empty(): unknown;
+    before?(): unknown;
     default(props: { record: T }): unknown;
 }>();
 
+const emit = defineEmits<{ reload: [] }>();
+
 const icons = [
-    { name: "Reload", icon: "refresh", onClick: () => props.list.reload() },
+    {
+        name: "Reload",
+        icon: "refresh",
+        onClick: () => {
+            emit("reload");
+            void props.list.reload();
+        },
+    },
 ];
 
 onMounted(() => props.list.loadMore());
@@ -33,6 +48,7 @@ onMounted(() => props.list.loadMore());
     <slot name="search" />
 
     <div class="grow overflow-auto content-sidebar">
+        <slot name="before" />
         <Skeleton
             v-if="list.loader.running.value && list.records.value.length === 0"
             variant="list"
@@ -40,7 +56,7 @@ onMounted(() => props.list.loadMore());
         />
         <template v-else>
             <NoItemMessage
-                v-if="list.records.value.length === 0"
+                v-if="list.records.value.length === 0 && showEmpty"
                 :icon="emptyIcon"
             >
                 <slot name="empty" />

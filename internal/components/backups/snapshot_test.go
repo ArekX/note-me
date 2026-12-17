@@ -158,6 +158,10 @@ func fillAllTables(t *testing.T, db drivers.DB, r *sqlrepo.Repository) {
 		_, err = r.CreateNotification(ctx, reader, fmt.Sprintf(`{"payload":{"id":%d}}`, note.Id))
 		must(err)
 	}
+	_, _, err = r.SetGroupUserShare(ctx, owner, parent.Id, []int64{int64(reader)})
+	must(err)
+	_, err = r.CreateGroupPublicShare(ctx, parent.Id, nil)
+	must(err)
 
 	must(r.CreateFileRecord(ctx, repository.NewFileRecord{Identifier: "file-1", Name: "a.png", UserId: owner, Size: 7, MimeType: "image/png"}))
 	must(r.MarkFileReady(ctx, "file-1"))

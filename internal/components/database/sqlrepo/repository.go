@@ -49,6 +49,8 @@ func (r *Repository) Files() repository.Files { return r }
 
 func (r *Repository) Groups() repository.Groups { return r }
 
+func (r *Repository) GroupShares() repository.GroupShares { return r }
+
 func (r *Repository) MCP() repository.MCP { return r }
 
 func (r *Repository) Notes() repository.Notes { return r }

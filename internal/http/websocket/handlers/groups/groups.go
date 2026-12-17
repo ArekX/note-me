@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 
 	"noteme/internal/components"
+	"noteme/internal/components/jobs"
 	"noteme/internal/components/repository"
+	"noteme/internal/eventbus"
 	"noteme/internal/http/validation"
 	"noteme/internal/http/websocket"
 	"noteme/internal/http/websocket/messages"
@@ -14,10 +17,12 @@ import (
 
 type Namespace struct {
 	repo repository.Repository
+	bus  *eventbus.Bus
+	jobs *jobs.Queue
 }
 
 func New(c *components.Components) *Namespace {
-	return &Namespace{repo: c.Repository}
+	return &Namespace{repo: c.Repository, bus: c.Bus, jobs: c.Jobs}
 }
 
 func (n *Namespace) Register(hub *websocket.Hub) {
@@ -25,6 +30,14 @@ func (n *Namespace) Register(hub *websocket.Hub) {
 	hub.Handle(messages.NamespaceGroups, messages.GroupsUpdate, n.updateGroup)
 	hub.Handle(messages.NamespaceGroups, messages.GroupsDelete, n.deleteGroup)
 	hub.Handle(messages.NamespaceGroups, messages.GroupsGetSingle, n.getSingleGroup)
+	n.registerSharing(hub)
+}
+
+// Readers of a shared group follow changes inside it.
+func (n *Namespace) notifyGroupReaders(ctx context.Context, req *websocket.Request, users []int, groupID int64) {
+	if len(users) > 0 {
+		req.Hub.SendToUsers(ctx, users, messages.NewDataChanged(messages.EntityGroup, groupID))
+	}
 }
 
 func validateGroupName(issues *validation.Issues, name string) {
@@ -75,6 +88,13 @@ func (n *Namespace) createGroup(ctx context.Context, req *websocket.Request) err
 		Type:   messages.GroupsCreateResponse,
 		Record: groupRecord(record),
 	})
+	if data.ParentID != nil {
+		readers, err := n.repo.GroupShares().FindGroupShareUserIds(ctx, *data.ParentID)
+		if err != nil {
+			return err
+		}
+		n.notifyGroupReaders(ctx, req, readers, *data.ParentID)
+	}
 	return nil
 }
 
@@ -98,10 +118,20 @@ func (n *Namespace) updateGroup(ctx context.Context, req *websocket.Request) err
 		}
 	}
 
-	err := n.repo.Groups().UpdateGroup(ctx, req.Client.UserID, msg.ID, repository.GroupUpdate{
-		Name:      data.Name,
-		SetParent: data.ParentID.Set,
-		ParentId:  data.ParentID.Value,
+	readers, err := n.repo.GroupShares().FindGroupShareUserIds(ctx, msg.ID)
+	if err != nil {
+		return err
+	}
+	err = n.repo.RunInTransaction(ctx, func(tx repository.Repository) error {
+		err := tx.Groups().UpdateGroup(ctx, req.Client.UserID, msg.ID, repository.GroupUpdate{
+			Name:      data.Name,
+			SetParent: data.ParentID.Set,
+			ParentId:  data.ParentID.Value,
+		})
+		if err != nil || !data.ParentID.Set {
+			return err
+		}
+		return tx.GroupShares().RemoveLostNoteAccess(ctx, readers)
 	})
 	if err != nil {
 		return groupError(err)
@@ -112,6 +142,16 @@ func (n *Namespace) updateGroup(ctx context.Context, req *websocket.Request) err
 		UpdatedID:   msg.ID,
 		UpdatedData: data,
 	})
+	after, err := n.repo.GroupShares().FindGroupShareUserIds(ctx, msg.ID)
+	if err != nil {
+		return err
+	}
+	for _, id := range after {
+		if !slices.Contains(readers, id) {
+			readers = append(readers, id)
+		}
+	}
+	n.notifyGroupReaders(ctx, req, readers, msg.ID)
 	return nil
 }
 
@@ -129,6 +169,11 @@ func (n *Namespace) deleteGroup(ctx context.Context, req *websocket.Request) err
 	}
 	if !exists {
 		return websocket.NewClientError(repository.ErrGroupNotFound.Error())
+	}
+
+	readers, err := n.repo.GroupShares().FindGroupShareUserIds(ctx, msg.ID)
+	if err != nil {
+		return err
 	}
 
 	deletedCount := 0
@@ -188,6 +233,7 @@ func (n *Namespace) deleteGroup(ctx context.Context, req *websocket.Request) err
 		Type:      messages.GroupsDeleteResponse,
 		DeletedID: msg.ID,
 	})
+	n.notifyGroupReaders(ctx, req, readers, msg.ID)
 	return nil
 }
 

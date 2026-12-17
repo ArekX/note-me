@@ -11,6 +11,7 @@ const (
 	EntityGroup        = "group"
 	EntityReminder     = "reminder"
 	EntityShare        = "share"
+	EntityGroupShare   = "groupShare"
 	EntityTag          = "tag"
 	EntityFile         = "file"
 	EntityNotification = "notification"

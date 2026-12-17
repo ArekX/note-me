@@ -266,6 +266,22 @@ type PublicNoteShareRecord struct {
 	ExpiresAt  *int64 `json:"expires_at"`
 }
 
+type PublicGroupShareRecord struct {
+	ID         int64  `json:"id"`
+	GroupID    int64  `json:"group_id"`
+	Identifier string `json:"identifier"`
+	CreatedAt  int64  `json:"created_at"`
+	ExpiresAt  *int64 `json:"expires_at"`
+}
+
+type SharedGroupRecord struct {
+	ID        int64  `json:"id"`
+	ShareID   int64  `json:"share_id"`
+	Name      string `json:"name"`
+	UserName  string `json:"user_name"`
+	CreatedAt int64  `json:"created_at"`
+}
+
 type NoteShareData struct {
 	Users []PickUserRecord        `json:"users"`
 	Links []PublicNoteShareRecord `json:"links"`
@@ -375,7 +391,8 @@ type NotificationRecord struct {
 }
 
 // NotificationData.Payload is NotificationNoteReminderData for
-// "reminder-received" and NoteSharedData for "note-shared".
+// "reminder-received", NoteSharedData for "note-shared" and GroupSharedData
+// for "group-shared".
 type NotificationData struct {
 	Type    string          `json:"type"`
 	Payload json.RawMessage `json:"payload"`
@@ -394,6 +411,14 @@ type NotificationNoteReminderData struct {
 type NoteSharedData struct {
 	ID       int64  `json:"id"`
 	Title    string `json:"title"`
+	UserName string `json:"user_name"`
+}
+
+// The group id is not under "id", so lookups of notifications by note id
+// never match it.
+type GroupSharedData struct {
+	GroupID  int64  `json:"group_id"`
+	Name     string `json:"name"`
 	UserName string `json:"user_name"`
 }
 

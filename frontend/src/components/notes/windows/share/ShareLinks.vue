@@ -6,40 +6,57 @@ import TimeAgo from "@/components/TimeAgo.vue";
 import CreateLinkForm from "./CreateLinkForm.vue";
 import IconButton from "@/components/IconButton.vue";
 import { useWebsocketService } from "@/composables/useWebsocketService";
+import {
+    publicLinkPath,
+    type PublicShareLink,
+    type ShareTarget,
+} from "@/lib/share-target";
 import { useToastStore } from "@/stores/toast";
 import type {
+    RemoveGroupPublicShareMessage,
+    RemoveGroupPublicShareResponse,
     RemovePublicShareMessage,
     RemovePublicShareResponse,
 } from "@/types/messages";
-import type { PublicNoteShareRecord } from "@/types/records";
 
 const props = defineProps<{
-    noteId: number;
-    initialLinks: PublicNoteShareRecord[];
+    target: ShareTarget;
+    initialLinks: PublicShareLink[];
 }>();
-const emit = defineEmits<{ linksChanged: [links: PublicNoteShareRecord[]] }>();
+const emit = defineEmits<{ linksChanged: [links: PublicShareLink[]] }>();
 
 const { sendMessage } = useWebsocketService();
-const links = ref<PublicNoteShareRecord[]>([...props.initialLinks]);
+const links = ref<PublicShareLink[]>([...props.initialLinks]);
 
-const linkUrl = (link: PublicNoteShareRecord) =>
-    `${location.origin}/public/${link.identifier}`;
+const linkPath = (link: PublicShareLink) =>
+    publicLinkPath(props.target, link.identifier);
 
-const setLinks = (newLinks: PublicNoteShareRecord[]) => {
+const setLinks = (newLinks: PublicShareLink[]) => {
     links.value = newLinks;
     emit("linksChanged", newLinks);
 };
 
-const deleteLink = async (link: PublicNoteShareRecord) => {
+const remove = (id: number) =>
+    props.target.kind === "note"
+        ? sendMessage<RemovePublicShareMessage, RemovePublicShareResponse>(
+              "notes",
+              "removePublicShare",
+              {
+                  data: { note_id: props.target.id, id },
+                  expect: "removePublicShareResponse",
+              },
+          )
+        : sendMessage<
+              RemoveGroupPublicShareMessage,
+              RemoveGroupPublicShareResponse
+          >("groups", "removeGroupPublicShare", {
+              data: { group_id: props.target.id, id },
+              expect: "removeGroupPublicShareResponse",
+          });
+
+const deleteLink = async (link: PublicShareLink) => {
     try {
-        await sendMessage<RemovePublicShareMessage, RemovePublicShareResponse>(
-            "notes",
-            "removePublicShare",
-            {
-                data: { note_id: props.noteId, id: link.id },
-                expect: "removePublicShareResponse",
-            },
-        );
+        await remove(link.id);
     } catch (error) {
         useToastStore().reportError(error);
         return;
@@ -47,8 +64,8 @@ const deleteLink = async (link: PublicNoteShareRecord) => {
     setLinks(links.value.filter((l) => l.id !== link.id));
 };
 
-const copyLink = async (link: PublicNoteShareRecord) => {
-    await navigator.clipboard.writeText(linkUrl(link));
+const copyLink = async (link: PublicShareLink) => {
+    await navigator.clipboard.writeText(location.origin + linkPath(link));
     useToastStore().addMessage({
         type: "success",
         text: `Link "${link.identifier}" copied to clipboard`,
@@ -63,7 +80,7 @@ const copyLink = async (link: PublicNoteShareRecord) => {
 
         <div class="mt-4">
             <div class="text-xl font-semibold py-2">
-                Public links for this note
+                Public links for this {{ target.kind }}
             </div>
             <div
                 v-for="link in links"
@@ -72,7 +89,7 @@ const copyLink = async (link: PublicNoteShareRecord) => {
             >
                 <div class="max-md:basis-full max-md:max-w-full">
                     <a
-                        :href="`/public/${link.identifier}`"
+                        :href="linkPath(link)"
                         target="_blank"
                         rel="noopener noreferrer"
                         class="text-md font-semibold block mb-2 underline whitespace-nowrap overflow-hidden text-ellipsis"
@@ -115,7 +132,7 @@ const copyLink = async (link: PublicNoteShareRecord) => {
         </div>
 
         <CreateLinkForm
-            :note-id="noteId"
+            :target="target"
             @link-created="(link) => setLinks([link, ...links])"
         />
     </div>

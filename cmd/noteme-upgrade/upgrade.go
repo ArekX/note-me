@@ -64,6 +64,15 @@ func upgrade(ctx context.Context, db drivers.DB, filesDir string, in io.Reader, 
 	if err := addColumns(ctx, db, out); err != nil {
 		return err
 	}
+	// The user cleanup below goes through the repository, which expects the
+	// tables of the migrations added after v2.
+	applied, err := migrate.New(sqlite.NewMigrations(db)).Up(ctx)
+	if err != nil {
+		return fmt.Errorf("apply migrations: %w", err)
+	}
+	for _, name := range applied {
+		fmt.Fprintln(out, "Applied migration", name+".")
+	}
 	if err := removeDeletedUsers(ctx, db, filesDir, out); err != nil {
 		return err
 	}

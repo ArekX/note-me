@@ -1,10 +1,18 @@
 import type {
+    CreateGroupPublicShareResponse,
     CreateGroupResponse,
     DeleteGroupProgress,
     DeleteGroupResponse,
     DeleteNoteResponse,
+    FindSharedGroupsResponse,
+    GetGroupShareDataResponse,
+    GetSharedGroupTreeResponse,
     GetSingleGroupResponse,
+    GroupFilesPublicFinished,
     GroupFrontendMessage,
+    RemoveGroupPublicShareResponse,
+    SetGroupFilesPublicResponse,
+    ShareGroupToUsersResponse,
     UpdateGroupResponse,
 } from "@/types/messages";
 import type { MockState } from "../state";
@@ -125,4 +133,95 @@ export const groupsHandlers: MockHandlerMap<GroupFrontendMessage> = {
         respond<GetSingleGroupResponse>("getSingleGroupResponse", {
             record: withFlags(state, id),
         }),
+    getGroupShareData: ({ group_id }, { state, respond, fail }) => {
+        if (!groupExists(state, group_id)) {
+            return fail("Group does not exist!");
+        }
+        respond<GetGroupShareDataResponse>("getGroupShareDataResponse", {
+            users: state.groupUserShares
+                .filter((s) => s.group_id === group_id)
+                .map((s) => state.users.find((u) => u.id === s.user_id))
+                .filter((u) => u !== undefined)
+                .map(({ id, name, username }) => ({ id, name, username })),
+            links: state.groupLinkShares.filter((l) => l.group_id === group_id),
+        });
+    },
+    shareGroupToUsers: ({ group_id, user_ids }, { state, respond, fail }) => {
+        if (!groupExists(state, group_id)) {
+            return fail("Group does not exist!");
+        }
+        state.groupUserShares = state.groupUserShares.filter(
+            (s) => s.group_id !== group_id,
+        );
+        for (const user_id of user_ids) {
+            state.groupUserShares.push({
+                id: nextId(state),
+                group_id,
+                user_id,
+                created_at: now(),
+            });
+        }
+        respond<ShareGroupToUsersResponse>("shareGroupToUsersResponse");
+    },
+    createGroupPublicShare: (
+        { group_id, expires_at },
+        { state, respond, fail },
+    ) => {
+        if (!groupExists(state, group_id)) {
+            return fail("Group does not exist!");
+        }
+        const record = {
+            id: nextId(state),
+            group_id,
+            identifier: `mock-group-share-${state.nextId}`,
+            created_at: now(),
+            expires_at,
+        };
+        state.groupLinkShares.push(record);
+        respond<CreateGroupPublicShareResponse>(
+            "createGroupPublicShareResponse",
+            { record },
+        );
+    },
+    removeGroupPublicShare: ({ id }, { state, respond }) => {
+        state.groupLinkShares = state.groupLinkShares.filter(
+            (l) => l.id !== id,
+        );
+        respond<RemoveGroupPublicShareResponse>(
+            "removeGroupPublicShareResponse",
+            { removed_id: id },
+        );
+    },
+    findSharedGroups: (_, { state, respond }) =>
+        respond<FindSharedGroupsResponse>("findSharedGroupsResponse", {
+            records: state.sharedGroups,
+        }),
+    getSharedGroupTree: ({ group_id }, { state, respond, fail }) => {
+        const records = state.sharedGroupTrees[group_id];
+        if (!records) {
+            return fail("Group does not exist!");
+        }
+        respond<GetSharedGroupTreeResponse>("getSharedGroupTreeResponse", {
+            group_id,
+            records,
+        });
+    },
+    setGroupFilesPublic: (
+        { group_id, is_public },
+        { state, respond, push, fail },
+    ) => {
+        if (!groupExists(state, group_id)) {
+            return fail("Group does not exist!");
+        }
+        respond<SetGroupFilesPublicResponse>("setGroupFilesPublicResponse", {
+            job_id: `mock-job-${nextId(state)}`,
+        });
+        push<GroupFilesPublicFinished>("groups", "groupFilesPublicFinished", {
+            group_id,
+            is_public,
+            note_count: state.notes.filter(
+                (n) => n.group_id === group_id && !n.is_encrypted,
+            ).length,
+        });
+    },
 };

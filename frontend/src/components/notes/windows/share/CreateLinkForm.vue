@@ -8,15 +8,17 @@ import Loader from "@/components/Loader.vue";
 import { useLoader } from "@/composables/useLoader";
 import { useTimeFormat } from "@/composables/useTimeFormat";
 import { useWebsocketService } from "@/composables/useWebsocketService";
+import type { PublicShareLink, ShareTarget } from "@/lib/share-target";
 import { useToastStore } from "@/stores/toast";
 import type {
+    CreateGroupPublicShareMessage,
+    CreateGroupPublicShareResponse,
     CreatePublicShareMessage,
     CreatePublicShareResponse,
 } from "@/types/messages";
-import type { PublicNoteShareRecord } from "@/types/records";
 
-const props = defineProps<{ noteId: number }>();
-const emit = defineEmits<{ linkCreated: [record: PublicNoteShareRecord] }>();
+const props = defineProps<{ target: ShareTarget }>();
+const emit = defineEmits<{ linkCreated: [record: PublicShareLink] }>();
 
 const { sendMessage } = useWebsocketService();
 const loader = useLoader();
@@ -32,21 +34,30 @@ const toggleExpiration = (value: boolean) => {
     }
 };
 
+const create = (expires: number | null) =>
+    props.target.kind === "note"
+        ? sendMessage<CreatePublicShareMessage, CreatePublicShareResponse>(
+              "notes",
+              "createPublicShare",
+              {
+                  data: { note_id: props.target.id, expires_at: expires },
+                  expect: "createPublicShareResponse",
+              },
+          )
+        : sendMessage<
+              CreateGroupPublicShareMessage,
+              CreateGroupPublicShareResponse
+          >("groups", "createGroupPublicShare", {
+              data: { group_id: props.target.id, expires_at: expires },
+              expect: "createGroupPublicShareResponse",
+          });
+
 // A date-only string parses as UTC midnight, as in the original.
 const createLink = loader.wrap(async () => {
     try {
-        const { record } = await sendMessage<
-            CreatePublicShareMessage,
-            CreatePublicShareResponse
-        >("notes", "createPublicShare", {
-            data: {
-                note_id: props.noteId,
-                expires_at: includeExpiration.value
-                    ? toUnix(new Date(expiresAt.value))
-                    : null,
-            },
-            expect: "createPublicShareResponse",
-        });
+        const { record } = await create(
+            includeExpiration.value ? toUnix(new Date(expiresAt.value)) : null,
+        );
         toggleExpiration(false);
         emit("linkCreated", record);
     } catch (error) {

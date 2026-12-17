@@ -390,6 +390,61 @@ func TestPublicNote(t *testing.T) {
 	}
 }
 
+func TestPublicGroup(t *testing.T) {
+	srv := newTestServer(t, fstest.MapFS{})
+	ctx := context.Background()
+	repo := srv.components.Repository
+
+	top, err := repo.Groups().CreateGroup(ctx, repository.NewGroupRecord{Name: "Top", UserId: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err := repo.Groups().CreateGroup(ctx, repository.NewGroupRecord{Name: "Child", ParentId: &top.Id, UserId: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	outside, err := repo.Groups().CreateGroup(ctx, repository.NewGroupRecord{Name: "Outside", UserId: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	newNote := func(title string, groupId int64) int64 {
+		note, err := repo.Notes().CreateNote(ctx, repository.NewNoteRecord{Title: title, Note: "# " + title, UserId: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.Notes().AssignNoteToGroup(ctx, 1, note.Id, &groupId); err != nil {
+			t.Fatal(err)
+		}
+		return note.Id
+	}
+	inChild := newNote("Plan", child.Id)
+	hidden := newNote("Hidden", outside.Id)
+	link, err := repo.GroupShares().CreateGroupPublicShare(ctx, top.Id, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "/api/public/group/" + link.Identifier
+
+	if rec := get(srv, base); rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"id":`+strconv.FormatInt(top.Id, 10)+`,"name":"Top","user_name":"Administrator"}` {
+		t.Errorf("group = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := get(srv, base+"/tree/"+strconv.FormatInt(top.Id, 10)); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"name":"Child","has_children":1`) {
+		t.Errorf("tree = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := get(srv, base+"/tree/"+strconv.FormatInt(outside.Id, 10)); rec.Code != http.StatusNotFound {
+		t.Errorf("tree outside the link = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := get(srv, base+"/note/"+strconv.FormatInt(inChild, 10)); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"title":"Plan"`) {
+		t.Errorf("note = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := get(srv, base+"/note/"+strconv.FormatInt(hidden, 10)); rec.Code != http.StatusNotFound {
+		t.Errorf("note outside the link = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := get(srv, "/api/public/group/missing"); rec.Code != http.StatusNotFound || strings.TrimSpace(rec.Body.String()) != `{"error":"Group not found."}` {
+		t.Errorf("missing = %d %s", rec.Code, rec.Body.String())
+	}
+}
+
 func storeTestFile(t *testing.T, srv *Server, userID int, identifier, name, mimeType, data string, public bool) {
 	t.Helper()
 	ctx := context.Background()

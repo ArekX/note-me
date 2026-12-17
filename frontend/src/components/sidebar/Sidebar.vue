@@ -6,10 +6,12 @@ import NoItemMessage from "@/components/NoItemMessage.vue";
 import TreeList from "@/components/tree/TreeList.vue";
 import RecycleBinList from "./recycle-bin/RecycleBinList.vue";
 import RemindersList from "./reminders/RemindersList.vue";
+import SharedGroupView from "./shared/SharedGroupView.vue";
 import SharedNotesList from "./shared/SharedNotesList.vue";
 import SearchBar from "./SearchBar.vue";
 import SearchView from "./SearchView.vue";
 import SwitcherContainer from "./SwitcherContainer.vue";
+import { useSharedGroup } from "@/composables/useSharedGroup";
 import { useSidebar, type SidebarSection } from "@/composables/useSidebar";
 import { sidebarSections } from "@/lib/navigation";
 import { useAiStore } from "@/stores/ai";
@@ -17,6 +19,7 @@ import { useSearchStore } from "@/stores/search";
 import type { SearchType } from "@/types/records";
 
 const sidebar = useSidebar();
+const sharedGroup = useSharedGroup();
 const search = useSearchStore();
 const ai = useAiStore();
 
@@ -61,6 +64,15 @@ onMounted(() => search.init());
             <template #switcher>{{ sidebarSections.reminders.label }}</template>
             <template #search><SearchBar /></template>
         </RemindersList>
+        <SharedGroupView
+            v-else-if="
+                sidebar.section.value === 'shared' && sharedGroup.current.value
+            "
+            :key="sharedGroup.current.value.id"
+            :group="sharedGroup.current.value"
+        >
+            <template #search><SearchBar /></template>
+        </SharedGroupView>
         <SharedNotesList v-else-if="sidebar.section.value === 'shared'">
             <template #switcher>{{ sidebarSections.shared.label }}</template>
             <template #search><SearchBar /></template>

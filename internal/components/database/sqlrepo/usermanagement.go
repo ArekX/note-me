@@ -140,6 +140,9 @@ func (r *Repository) DeleteUserRecord(ctx context.Context, id int, tagOwnerId in
 		for _, statement := range []string{
 			`DELETE FROM "note_reminder" WHERE "user_id" = ?`,
 			`DELETE FROM "note_share_user" WHERE "user_id" = ?`,
+			`DELETE FROM "group_share_user" WHERE "user_id" = ?`,
+			`DELETE FROM "group_share_user" WHERE "group_id" IN (SELECT "id" FROM "group" WHERE "user_id" = ?)`,
+			`DELETE FROM "group_share_link" WHERE "group_id" IN (SELECT "id" FROM "group" WHERE "user_id" = ?)`,
 			`DELETE FROM "group_note" WHERE "user_id" = ?`,
 			`UPDATE "group" SET "parent_id" = NULL WHERE "user_id" = ?`,
 			`DELETE FROM "group" WHERE "user_id" = ?`,

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import IconButton from "@/components/IconButton.vue";
 import TimeAgo from "@/components/TimeAgo.vue";
+import NotificationGroupSharedView from "./NotificationGroupSharedView.vue";
 import NotificationSharedView from "./NotificationSharedView.vue";
 import ReminderView from "./ReminderView.vue";
 import type { NotificationRecord } from "@/types/records";
@@ -27,6 +28,10 @@ const emit = defineEmits<{ markRead: []; delete: [] }>();
             />
             <NotificationSharedView
                 v-else-if="notification.data.type === 'note-shared'"
+                :data="notification.data.payload"
+            />
+            <NotificationGroupSharedView
+                v-else-if="notification.data.type === 'group-shared'"
                 :data="notification.data.payload"
             />
             <div class="text-xs text-muted px-3 pb-3">

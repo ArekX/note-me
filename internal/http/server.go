@@ -54,6 +54,9 @@ func New(c *components.Components, log *slog.Logger, frontend fs.FS, hub *websoc
 
 	mux.Handle("GET /api/health", timed(srv.route(routes.HealthCheck)))
 	mux.Handle("GET /api/public/{identifier}", timed(srv.route(routes.PublicNote)))
+	mux.Handle("GET /api/public/group/{identifier}", timed(srv.route(routes.PublicGroup)))
+	mux.Handle("GET /api/public/group/{identifier}/tree/{groupId}", timed(srv.route(routes.PublicGroupTree)))
+	mux.Handle("GET /api/public/group/{identifier}/note/{noteId}", timed(srv.route(routes.PublicGroupNote)))
 	mux.Handle("POST /api/login", timed(loginMiddlewareChain.Wrap(routes.Login)))
 	mux.Handle("POST /api/login/passkey/options", timed(loginMiddlewareChain.Wrap(routes.PasskeyLoginOptions)))
 	mux.Handle("POST /api/login/passkey", timed(loginMiddlewareChain.Wrap(routes.PasskeyLogin)))

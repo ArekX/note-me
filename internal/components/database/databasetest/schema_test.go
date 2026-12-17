@@ -49,7 +49,7 @@ func TestSchemaMatchesSqlite(t *testing.T) {
 			t.Errorf("%s index %s = %q, want %q", databaseType, name, got.indexes[name], index)
 		}
 	}
-	if len(want.facts) < 100 || len(want.indexes) != 19 {
+	if len(want.facts) < 100 || len(want.indexes) != 20 {
 		t.Fatalf("reference schema looks incomplete: %d facts, %d indexes", len(want.facts), len(want.indexes))
 	}
 }

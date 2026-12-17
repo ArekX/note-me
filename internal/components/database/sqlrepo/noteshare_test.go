@@ -227,8 +227,10 @@ func TestSetUserShareRevokeRemovesReminderAndNotifications(t *testing.T) {
 	note := newTestNote(t, r, owner, "Plan", nil)
 	other := newTestNote(t, r, owner, "Other", nil)
 
-	if _, err := r.SetUserShare(ctx, owner, note, []int64{int64(reader)}); err != nil {
-		t.Fatal(err)
+	for _, id := range []int64{note, other} {
+		if _, err := r.SetUserShare(ctx, owner, id, []int64{int64(reader)}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	setReminder(t, r, reader, note, repository.Reminder{Once: true, NextAt: now() + 3600})
 	setReminder(t, r, owner, note, repository.Reminder{Once: true, NextAt: now() + 3600})

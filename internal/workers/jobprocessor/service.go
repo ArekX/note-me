@@ -25,7 +25,8 @@ func New(log *slog.Logger, c *components.Components) *Service {
 		log:   log,
 		queue: c.Jobs,
 		handlers: map[jobs.Name]Handler{
-			jobs.CreateDataExport: newDataExport(c, log).run,
+			jobs.CreateDataExport:    newDataExport(c, log).run,
+			jobs.SetGroupFilesPublic: newGroupFiles(c, log).run,
 		},
 	}
 }

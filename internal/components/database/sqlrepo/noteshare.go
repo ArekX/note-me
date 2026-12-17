@@ -53,11 +53,13 @@ func (r *Repository) GetUserShareNote(ctx context.Context, userId int, noteId in
 	record, err := scanSharedNote(r.q.QueryRowContext(
 		ctx,
 		`SELECT `+r.sharedNoteColumns()+`
-		 FROM "note_share_user"
-		 INNER JOIN "note" ON "note"."id" = "note_share_user"."note_id"
+		 FROM "note"
 		 INNER JOIN "user" ON "user"."id" = "note"."user_id"
-		 WHERE "note_share_user"."note_id" = ? AND "note_share_user"."user_id" = ? AND "note"."is_deleted" = false`,
-		noteId, userId,
+		 WHERE "note"."id" = ? AND "note"."is_deleted" = false AND (
+			EXISTS (SELECT 1 FROM "note_share_user" WHERE "note_id" = "note"."id" AND "user_id" = ?)
+			OR "note"."id" IN (`+groupSharedNoteIds()+`)
+		 )`,
+		noteId, userId, userId,
 	))
 	if err != nil {
 		return nil, fmt.Errorf("get user share note: %w", err)
@@ -88,9 +90,11 @@ func (r *Repository) RemovePublicShare(ctx context.Context, noteId int64, id int
 
 // Replaces the users the note is shared with and returns the ones that were
 // not on the list before. Ids of missing users and of the owner are ignored.
-// A removed user also loses their reminder and notifications for the note.
+// A removed user also loses their reminder and notifications for the note
+// unless a shared group still gives it to them.
 func (r *Repository) SetUserShare(ctx context.Context, ownerId int, noteId int64, userIds []int64) ([]int64, error) {
 	added := []int64{}
+	removed := []int{}
 	err := r.runInTransaction(ctx, func(tx *Repository) error {
 		existing, err := queryIds(ctx, tx.q, `SELECT "user_id" FROM "note_share_user" WHERE "note_id" = ?`, noteId)
 		if err != nil {
@@ -129,17 +133,12 @@ func (r *Repository) SetUserShare(ctx context.Context, ownerId int, noteId int64
 			if slices.Contains(wanted, id) {
 				continue
 			}
-			for _, statement := range []string{
-				`DELETE FROM "note_share_user" WHERE "note_id" = ? AND "user_id" = ?`,
-				`DELETE FROM "note_reminder" WHERE "note_id" = ? AND "user_id" = ?`,
-				`DELETE FROM "notification" WHERE ` + r.dialect.notificationNoteId + ` = ? AND "user_id" = ?`,
-			} {
-				if _, err := tx.q.ExecContext(ctx, statement, noteId, id); err != nil {
-					return err
-				}
+			if _, err := tx.q.ExecContext(ctx, `DELETE FROM "note_share_user" WHERE "note_id" = ? AND "user_id" = ?`, noteId, id); err != nil {
+				return err
 			}
+			removed = append(removed, int(id))
 		}
-		return nil
+		return tx.removeLostNoteAccess(ctx, removed)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("set user share: %w", err)
@@ -254,22 +253,26 @@ func (r *Repository) FindUserSharedNotes(ctx context.Context, userId int, filter
 	return scanUserSharedNotes(rows)
 }
 
+// Notes read through a shared group have no share row; they come with share
+// id 0 and their own creation time.
 func (r *Repository) SearchSharedNotes(ctx context.Context, userId int, filters repository.SearchFilters) ([]repository.UserSharedNoteRecord, error) {
 	ids, idArgs, err := r.searchNoteIds(ctx, userId, filters,
-		`"note"."is_deleted" = false AND "note"."id" IN (SELECT "note_id" FROM "note_share_user" WHERE "user_id" = ?)`, userId)
+		`"note"."is_deleted" = false AND ("note"."id" IN (SELECT "note_id" FROM "note_share_user" WHERE "user_id" = ?)
+		 OR "note"."id" IN (`+groupSharedNoteIds()+`))`, userId, userId)
 	if err != nil {
 		return nil, err
 	}
 
 	rows, err := r.q.QueryContext(
 		ctx,
-		`SELECT `+userSharedNoteColumns+`
-		 FROM "note_share_user"
-		 INNER JOIN "note" ON "note"."id" = "note_share_user"."note_id"
+		`SELECT "note"."id", COALESCE("note_share_user"."id", 0), "note"."title", "note"."is_encrypted", "user"."name",
+			COALESCE("note_share_user"."created_at", "note"."created_at")
+		 FROM "note"
+		 LEFT JOIN "note_share_user" ON "note_share_user"."note_id" = "note"."id" AND "note_share_user"."user_id" = ?
 		 INNER JOIN "user" ON "user"."id" = "note"."user_id"
-		 WHERE "note"."id" IN (`+ids+`) AND "note_share_user"."user_id" = ?
+		 WHERE "note"."id" IN (`+ids+`)
 		 ORDER BY "note"."id"`,
-		append(idArgs, userId)...,
+		append([]any{userId}, idArgs...)...,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("search shared notes: %w", err)
@@ -321,8 +324,11 @@ func (r *Repository) FindNoteShareUserIds(ctx context.Context, noteIds []int64) 
 		args = append(args, id)
 	}
 	ids, err := queryIds(ctx, r.q,
-		`SELECT DISTINCT "user_id" FROM "note_share_user" WHERE "note_id" IN (`+placeholders(len(noteIds))+`) ORDER BY "user_id"`,
-		args...)
+		`SELECT "user_id" FROM "note_share_user" WHERE "note_id" IN (`+placeholders(len(noteIds))+`)
+		 UNION
+		 SELECT "user_id" FROM `+groupNoteAccess(false)+` "access" WHERE "access"."note_id" IN (`+placeholders(len(noteIds))+`)
+		 ORDER BY "user_id"`,
+		append(args, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("find note share users: %w", err)
 	}
@@ -338,11 +344,13 @@ func (r *Repository) SharedNoteWithUser(ctx context.Context, userId int, noteId 
 	err := r.q.QueryRowContext(
 		ctx,
 		`SELECT EXISTS (
-			SELECT 1 FROM "note_share_user"
-			INNER JOIN "note" ON "note"."id" = "note_share_user"."note_id" AND "note"."is_deleted" = false
-			WHERE "note_share_user"."note_id" = ? AND "note_share_user"."user_id" = ?
+			SELECT 1 FROM "note"
+			WHERE "note"."id" = ? AND "note"."is_deleted" = false AND (
+				EXISTS (SELECT 1 FROM "note_share_user" WHERE "note_id" = "note"."id" AND "user_id" = ?)
+				OR "note"."id" IN (`+groupSharedNoteIds()+`)
+			)
 		)`,
-		noteId, userId,
+		noteId, userId, userId,
 	).Scan(&shared)
 	if err != nil {
 		return false, fmt.Errorf("check shared note: %w", err)

@@ -13,6 +13,13 @@ export const routes: RouteRecordRaw[] = [
         meta: { wallpaper: true, guestOnly: true },
     },
     {
+        path: "/public/group/:identifier/:noteId(\\d+)?",
+        name: "public-group",
+        component: () => import("@/pages/PublicGroupPage.vue"),
+        props: true,
+        meta: { allowScrolling: true },
+    },
+    {
         path: "/public/:identifier",
         name: "public-note",
         component: () => import("@/pages/PublicNotePage.vue"),

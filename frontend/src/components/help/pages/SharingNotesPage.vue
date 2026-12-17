@@ -41,5 +41,32 @@ import HelpLink from "../HelpLink.vue";
             Files feature shows you which files are added to the note and allows
             you to make them all public or private.
         </p>
+
+        <h2>Sharing groups</h2>
+
+        <p>
+            A whole group can be shared the same way: pick Share in the menu of
+            the group in the sidebar. Everyone you share a group with can read
+            every note in it and in all of its subgroups, including notes you
+            add later. A note moved out of the group is no longer shared, and
+            protected notes in the group are never shown to anyone but you.
+        </p>
+
+        <p>
+            Groups shared with you appear at the top of Shared with me. Opening
+            one shows that group in the sidebar, where you can open its
+            subgroups and read its notes. Use the exit button at the top of the
+            sidebar to go back to Shared with me. A public link of a group shows
+            the same group to anyone with the link, with the group on the left
+            side and the note you open on the right.
+        </p>
+
+        <p>
+            The Files tab of the group share window makes the files linked in
+            the notes of the group and its subgroups public or private in one
+            go. It runs in the background and only changes the files that are
+            linked at that moment, so run it again after adding files to the
+            notes of the group.
+        </p>
     </div>
 </template>

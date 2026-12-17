@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"noteme/internal/components/repository"
 	"noteme/internal/eventbus"
 	"noteme/internal/http/websocket/handlers/handlerstest"
 )
@@ -255,5 +256,51 @@ func TestShareToUsersLimit(t *testing.T) {
 	response := handlerstest.Request(t, conn, `{"requestId":"r","namespace":"notes","type":"shareToUsers","note_id":1,"user_ids":`+ids+`}`)
 	if response["message"] != `[{"code":"too_big","path":["user_ids"],"message":"Too big: expected array to have <=100 items"}]` {
 		t.Errorf("too many recipients = %v", response)
+	}
+}
+
+func TestNotesInSharedGroups(t *testing.T) {
+	s := newServer(t)
+	conn := s.Dial(t, handlerstest.AdminID)
+	reader := s.AddUser(t, "reader")
+	readerConn := s.Dial(t, reader)
+	ctx := context.Background()
+	repo := s.C.Repository
+
+	shared, err := repo.Groups().CreateGroup(ctx, repository.NewGroupRecord{Name: "Shared", UserId: handlerstest.AdminID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	private, err := repo.Groups().CreateGroup(ctx, repository.NewGroupRecord{Name: "Private", UserId: handlerstest.AdminID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := repo.GroupShares().SetGroupUserShare(ctx, handlerstest.AdminID, shared.Id, []int64{int64(reader)}); err != nil {
+		t.Fatal(err)
+	}
+
+	created := handlerstest.Request(t, conn, `{"requestId":"r","namespace":"notes","type":"createNote","data":{"title":"Plan","text":"","tags":[],"group_id":`+handlerstest.Encode(t, shared.Id)+`,"is_encrypted":false}}`)
+	noteID := handlerstest.Encode(t, created["record"].(map[string]any)["id"])
+	handlerstest.ExpectDataChanged(t, readerConn, "note", "["+noteID+"]")
+
+	if response := handlerstest.Request(t, readerConn, `{"requestId":"r","namespace":"notes","type":"getSharedNote","id":`+noteID+`}`); response["type"] != "getSharedNoteResponse" {
+		t.Fatalf("shared note = %v", response)
+	}
+	if response := handlerstest.Request(t, readerConn, `{"requestId":"r","namespace":"notes","type":"setReminder","note_id":`+noteID+`,"reminder":{"type":"once","next_at":1800000000}}`); response["type"] != "setReminderResponse" {
+		t.Fatalf("reminder = %v", response)
+	}
+
+	handlerstest.Request(t, conn, `{"requestId":"r","namespace":"notes","type":"updateNote","id":`+noteID+`,"data":{"group_id":`+handlerstest.Encode(t, private.Id)+`}}`)
+	handlerstest.ExpectDataChanged(t, readerConn, "note", "["+noteID+"]")
+
+	if response := handlerstest.Request(t, readerConn, `{"requestId":"r","namespace":"notes","type":"getSharedNote","id":`+noteID+`}`); response["message"] != "Requested note not found." {
+		t.Errorf("moved note still readable: %v", response)
+	}
+	var id int64
+	if err := json.Unmarshal([]byte(noteID), &id); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := repo.Reminders().GetNoteReminderData(ctx, reader, id); err != nil || data != nil {
+		t.Errorf("reminder after the move = %+v, %v", data, err)
 	}
 }

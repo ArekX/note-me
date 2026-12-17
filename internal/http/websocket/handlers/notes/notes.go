@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"noteme/internal/components"
@@ -167,6 +168,14 @@ func (n *Namespace) createNote(ctx context.Context, req *websocket.Request) erro
 		Record:  noteRecord(record),
 		GroupID: data.GroupID,
 	})
+	if data.GroupID == nil || data.IsEncrypted {
+		return nil
+	}
+	readers, err := n.repo.GroupShares().FindGroupShareUserIds(ctx, *data.GroupID)
+	if err != nil {
+		return err
+	}
+	notifyRecipients(ctx, req, readers, messages.EntityNote, record.Id)
 	return nil
 }
 
@@ -204,7 +213,10 @@ func (n *Namespace) updateNote(ctx context.Context, req *websocket.Request) erro
 		return err
 	}
 	err = n.repo.RunInTransaction(ctx, func(tx repository.Repository) error {
-		return applyNoteUpdate(ctx, tx, userID, msg.ID, data, false)
+		if err := applyNoteUpdate(ctx, tx, userID, msg.ID, data, false); err != nil || !data.GroupID.Set {
+			return err
+		}
+		return tx.GroupShares().RemoveLostNoteAccess(ctx, recipients)
 	})
 	if err != nil {
 		return noteError(err)
@@ -215,6 +227,17 @@ func (n *Namespace) updateNote(ctx context.Context, req *websocket.Request) erro
 		UpdatedID:   msg.ID,
 		UpdatedData: data,
 	})
+	if data.GroupID.Set {
+		after, err := n.shareRecipients(ctx, msg.ID)
+		if err != nil {
+			return err
+		}
+		for _, id := range after {
+			if !slices.Contains(recipients, id) {
+				recipients = append(recipients, id)
+			}
+		}
+	}
 	notifyRecipients(ctx, req, recipients, messages.EntityNote, msg.ID)
 	return nil
 }

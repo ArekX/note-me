@@ -163,7 +163,7 @@ func includeColumn(include bool, column, excluded string) string {
 	return excluded
 }
 
-// Readable by the owner and by users the note is shared with. Excluded fields
+// Readable by the owner and by users the note or a group above it is shared with. Excluded fields
 // come back as 0 or an empty string like the original.
 func (r *Repository) GetNoteDetails(ctx context.Context, userId int, noteId int64, options repository.NoteDetailsOptions) (*repository.NoteDetailsRecord, error) {
 	columns := strings.Join([]string{
@@ -189,10 +189,11 @@ func (r *Repository) GetNoteDetails(ctx context.Context, userId int, noteId int6
 			("note"."is_deleted" = false AND (
 				"note"."user_id" = ?
 				OR EXISTS (SELECT 1 FROM "note_share_user" WHERE "note_id" = "note"."id" AND "user_id" = ?)
+				OR "note"."id" IN (`+groupSharedNoteIds()+`)
 			))
 			OR (? AND "note"."is_deleted" = true AND "note"."user_id" = ?)
 		 )`,
-		userId, noteId, userId, userId, options.IncludeDeleted, userId,
+		userId, noteId, userId, userId, userId, options.IncludeDeleted, userId,
 	).Scan(&record.GroupId, &record.GroupName, &record.CreatedAt, &record.UpdatedAt, &record.UserName, &record.IsEncrypted, &record.Note, &record.Title, &record.UserId, &record.IsDeleted)
 
 	if errors.Is(err, sql.ErrNoRows) {

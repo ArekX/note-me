@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ConfirmDialog from "@/components/ConfirmDialog.vue";
 import GroupDetails from "@/components/groups/GroupDetails.vue";
+import GroupShare from "@/components/groups/GroupShare.vue";
 import MoveGroupDialog from "@/components/groups/MoveGroupDialog.vue";
 import NoteWindow from "@/components/notes/NoteWindow.vue";
 import type { TreeNode } from "@/stores/tree";
@@ -36,6 +37,11 @@ const emit = defineEmits<{ close: []; confirmDelete: [] }>();
         />
         <GroupDetails
             v-else-if="windowType === 'details'"
+            :group-id="node.id"
+            @close="emit('close')"
+        />
+        <GroupShare
+            v-else-if="windowType === 'share'"
             :group-id="node.id"
             @close="emit('close')"
         />

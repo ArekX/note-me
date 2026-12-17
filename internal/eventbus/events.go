@@ -54,3 +54,21 @@ type PeriodicTaskRunRequested struct {
 	Task      string
 	NextRunAt int64
 }
+
+type GroupPublicShareExpired struct {
+	OwnerID int
+	GroupID int64
+}
+
+type GroupFilesPublicFinished struct {
+	UserID    int
+	GroupID   int64
+	IsPublic  bool
+	NoteCount int
+}
+
+type GroupFilesPublicFailed struct {
+	UserID  int
+	GroupID int64
+	Message string
+}

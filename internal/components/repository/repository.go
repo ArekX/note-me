@@ -10,6 +10,7 @@ type Repository interface {
 	BackupTargets() BackupTargets
 	Files() Files
 	Groups() Groups
+	GroupShares() GroupShares
 	MCP() MCP
 	Notes() Notes
 	NoteHistory() NoteHistory

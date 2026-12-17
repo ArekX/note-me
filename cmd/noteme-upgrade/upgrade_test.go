@@ -587,8 +587,12 @@ func TestUpgradeRemovesFoldedMigrations(t *testing.T) {
 	if err := upgrade(ctx, db, t.TempDir(), strings.NewReader(""), &out); err != nil {
 		t.Fatal(err)
 	}
+	known, err := migrate.New(sqlite.NewMigrations(db)).All()
+	if err != nil {
+		t.Fatal(err)
+	}
 	applied, err := migrate.New(sqlite.NewMigrations(db)).Applied(ctx)
-	if err != nil || len(applied) != 1 || applied[0] != "20231216_162457_initdb" {
+	if err != nil || len(applied) != len(known) || applied[0] != "20231216_162457_initdb" {
 		t.Errorf("applied = %v, %v", applied, err)
 	}
 	if !strings.Contains(out.String(), "Removed 1 migration records") {

@@ -43,10 +43,13 @@ func (r *Repository) RemoveReminder(ctx context.Context, userId int, noteId int6
 	return nil
 }
 
-// A reminder only counts while its user owns the note or still has it shared;
-// a revoked recipient's row is deleted, this guards the window in between.
-const reminderUserHasNote = `("note"."user_id" = "note_reminder"."user_id"
-	OR EXISTS (SELECT 1 FROM "note_share_user" WHERE "note_id" = "note"."id" AND "user_id" = "note_reminder"."user_id"))`
+// A reminder only counts while its user owns the note or still has it shared,
+// directly or through a group; a revoked recipient's row is deleted, this
+// guards the window in between.
+var reminderUserHasNote = `("note"."user_id" = "note_reminder"."user_id"
+	OR EXISTS (SELECT 1 FROM "note_share_user" WHERE "note_id" = "note"."id" AND "user_id" = "note_reminder"."user_id")
+	OR EXISTS (SELECT 1 FROM ` + groupNoteAccess(true) + ` "access"
+		WHERE "access"."user_id" = "note_reminder"."user_id" AND "access"."note_id" = "note"."id"))`
 
 const reminderNoteColumns = `"note_reminder"."id", "note_reminder"."note_id", "note"."title", "note"."is_encrypted",
 	"note"."user_id", "user"."name",
@@ -186,7 +189,8 @@ func (r *Repository) ResolveReminderNextOccurrence(ctx context.Context, id int64
 func (r *Repository) SearchReminderNotes(ctx context.Context, userId int, filters repository.SearchFilters) ([]repository.ReminderNoteRecord, error) {
 	ids, idArgs, err := r.searchNoteIds(ctx, userId, filters,
 		`"note"."is_deleted" = false AND "note"."id" IN (SELECT "note_id" FROM "note_reminder" WHERE "user_id" = ?)
-		 AND ("note"."user_id" = ? OR "note"."id" IN (SELECT "note_id" FROM "note_share_user" WHERE "user_id" = ?))`, userId, userId, userId)
+		 AND ("note"."user_id" = ? OR "note"."id" IN (SELECT "note_id" FROM "note_share_user" WHERE "user_id" = ?)
+		   OR "note"."id" IN (`+groupSharedNoteIds()+`))`, userId, userId, userId, userId)
 	if err != nil {
 		return nil, err
 	}

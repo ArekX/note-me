@@ -39,6 +39,13 @@ const responses: Record<ChangeSource, Record<string, readonly string[]>> = {
             "removePublicShareResponse",
         ],
     },
+    groupShare: {
+        groups: [
+            "shareGroupToUsersResponse",
+            "createGroupPublicShareResponse",
+            "removeGroupPublicShareResponse",
+        ],
+    },
     tag: {
         tags: ["createTagResponse", "updateTagResponse", "deleteTagResponse"],
     },

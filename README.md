@@ -49,8 +49,9 @@ keep the ownership of your notes and keep them organized however you see fit.
 
 - **Multiple users**. Every user has their own notes and folders. Roles
   decide who can manage users, files, backups and server settings.
-- **Sharing**. Share a note with other users, or with anyone through a public
-  link that can expire.
+- **Sharing**. Share a note or a whole folder with other users, or with anyone
+  through a public link that can expire. A shared folder includes its
+  subfolders and every note added to it later.
 - **Live updates**. Changes show up immediately in every open tab and for
   everyone a note is shared with, without reloading.
 

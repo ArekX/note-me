@@ -19,7 +19,7 @@ import (
 // but never copied (SF-11).
 var snapshotTables = []string{
 	"user", "note", "group", "group_note", "note_reminder", "file", "note_history",
-	"note_share_user", "note_share_link", "note_tag", "note_tag_note", "session",
+	"note_share_user", "note_share_link", "group_share_user", "group_share_link", "note_tag", "note_tag_note", "session",
 	"notification", "periodic_task_schedule", "backup_target", "user_passkey",
 	"audit_log", "periodic_task_run", "ai_provider", "ai_user_access",
 	"ai_conversation", "ai_message", "mcp_client", "mcp_token",

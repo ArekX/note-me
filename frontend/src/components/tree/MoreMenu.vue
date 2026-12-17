@@ -45,7 +45,12 @@ const menu: {
         types: ["note", "group"],
         action: "details",
     },
-    { name: "Share", icon: "share-alt", types: ["note"], action: "share" },
+    {
+        name: "Share",
+        icon: "share-alt",
+        types: ["note", "group"],
+        action: "share",
+    },
     { name: "Remind me", icon: "alarm", types: ["note"], action: "remind" },
     {
         name: "Move",

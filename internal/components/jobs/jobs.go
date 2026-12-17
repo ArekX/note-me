@@ -10,11 +10,19 @@ import (
 
 type Name string
 
-const CreateDataExport Name = "create-data-export"
+const (
+	CreateDataExport    Name = "create-data-export"
+	SetGroupFilesPublic Name = "set-group-files-public"
+)
 
 type DataExport struct {
 	ExportID string
 	Password string
+}
+
+type GroupFiles struct {
+	GroupID  int64
+	IsPublic bool
 }
 
 var (
